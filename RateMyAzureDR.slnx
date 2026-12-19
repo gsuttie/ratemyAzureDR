@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RateMyAzureDR/RateMyAzureDR.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RateMyAzureDR.Tests/RateMyAzureDR.Tests.csproj" />
+  </Folder>
+</Solution>

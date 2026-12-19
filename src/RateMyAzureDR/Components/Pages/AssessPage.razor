@@ -1,0 +1,34 @@
+@page "/assess"
+@page "/assess/{Step}"
+@inject DrFlowService Flows
+
+<PageTitle>Disaster recovery · RateMyAzureDR</PageTitle>
+
+<div class="flow-header">
+    <div>
+        <h1><Icon Name="globe" Size="26" /> Disaster recovery</h1>
+        <p class="muted">
+            Site Recovery replication, geo-replicated data, availability zones, cross-region backup restore, failover drills,
+            global routing and Service Health alerts, graded per subscription.
+        </p>
+    </div>
+</div>
+
+<StepBar Current="@CurrentStep" HasScan="@Flows.State.HasScan" />
+
+@if (CurrentStep == "grades")
+{
+    <GradesStep />
+}
+else
+{
+    <ScopeStep OnScanCompleted="StateHasChanged" />
+}
+
+@code {
+    [Parameter] public string? Step { get; set; }
+
+    // The grades step needs a scan and falls back to scope when there is none (e.g. after a refresh).
+    private string CurrentStep =>
+        string.Equals(Step, "grades", StringComparison.OrdinalIgnoreCase) && Flows.State.HasScan ? "grades" : "scope";
+}

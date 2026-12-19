@@ -1,0 +1,76 @@
+@page "/"
+@inject DrFlowService Flows
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>RateMyAzureDR</PageTitle>
+
+<section class="hero">
+    <h1>Would your Azure estate survive losing a region?</h1>
+    <p class="lead">
+        RateMyAzureDR reads the disaster recovery posture of every subscription you choose, grades each one from
+        <b>A</b> to <b>F</b> using a 100-point model weighted by what hurts most in a regional outage, and tells you
+        exactly which change lifts the grade. Read-only, two steps.
+    </p>
+</section>
+
+<section class="flow-cards">
+    <a class="flow-card" href="/assess">
+        <div class="flow-card-icon"><Icon Name="globe" Size="30" /></div>
+        <h2>Disaster recovery assessment</h2>
+        <p>
+            Site Recovery replication and its health, geo-replicated databases and storage, availability zones,
+            cross-region backup restore, failover drills, recovery plans, global routing and Service Health alerts,
+            per subscription.
+        </p>
+        <span class="btn btn-primary" style="align-self:flex-start;">Rate my disaster recovery <Icon Name="arrow" Size="16" /></span>
+    </a>
+</section>
+
+<section class="card">
+    <h2 class="card-title">How the grade is built</h2>
+    <p class="muted">100 points across six categories, mapped to a letter. Hard caps stop a good score hiding a critical gap.</p>
+    <div class="weights">
+        <div class="weight"><span class="weight-pts">25</span><span class="weight-name">VM replication</span><span class="weight-desc">Virtual machines replicated to another region with Azure Site Recovery</span></div>
+        <div class="weight"><span class="weight-pts">25</span><span class="weight-name">Data geo-replication</span><span class="weight-desc">Databases and storage accounts with a copy in a second region</span></div>
+        <div class="weight"><span class="weight-pts">15</span><span class="weight-name">Zone resilience</span><span class="weight-desc">Compute and data that survive the loss of one availability zone</span></div>
+        <div class="weight"><span class="weight-pts">15</span><span class="weight-name">Backup recoverability</span><span class="weight-desc">Geo-redundant vault storage 9 · Cross Region Restore 6</span></div>
+        <div class="weight"><span class="weight-pts">10</span><span class="weight-name">DR drills &amp; plans</span><span class="weight-desc">Test failover in the last 180 days 6 · recovery plan 4</span></div>
+        <div class="weight"><span class="weight-pts">10</span><span class="weight-name">Failover routing &amp; alerts</span><span class="weight-desc">Front Door / Traffic Manager 5 · Service Health alert 3 · healthy replication 2</span></div>
+    </div>
+    <div class="legend-grid">
+        @foreach (var (g, label, desc) in DrRatingService.Legend)
+        {
+            <div class="legend-row" style="background:@(DrRatingService.ColorForGrade(g))1A;">
+                <GradeBadge Grade="@g" Small="true" />
+                <div><b style="color:@DrRatingService.ColorForGrade(g);">@label</b> <span class="muted">· @Band(g)</span><div class="small">@desc</div></div>
+            </div>
+        }
+    </div>
+    <p class="small muted caps">
+        <b>Caps:</b> nothing can fail over to another region → at most D · replication in critical health → at most C ·
+        replication never test-failed-over → at most B · every vault locally redundant → at most B.
+    </p>
+</section>
+
+<section class="card demo-strip">
+    <div>
+        <h2 class="card-title">No Azure access right now?</h2>
+        <p class="muted">Explore the assessment with a realistic sample estate that covers every grade. Nothing is sent to Azure.</p>
+    </div>
+    <button class="btn btn-ghost" @onclick="TryDemo"><Icon Name="spark" Size="16" /> Try with sample data</button>
+</section>
+
+@code {
+    private static string Band(string grade) => grade switch
+    {
+        "A" => "90–100", "B" => "75–89", "C" => "60–74", "D" => "45–59", "E" => "30–44", _ => "0–29"
+    };
+
+    private async Task TryDemo()
+    {
+        Flows.EnterDemoMode();
+        try { await JS.InvokeVoidAsync("rmdr.setItem", "rmdr.demo", "1"); } catch { }
+        Nav.NavigateTo("/assess");
+    }
+}

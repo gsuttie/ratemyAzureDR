@@ -1,0 +1,94 @@
+@inject DrFlowService Flows
+@inject IJSRuntime JS
+
+<Modal Visible="_visible" Title="@($"{_reportType} report")" Wide="true" OnClose="Close">
+    <ChildContent>
+        <div class="report-tabs">
+            <button class="tab @(_reportType == DrReportType.Summary ? "active" : "")" @onclick="() => Switch(DrReportType.Summary)">Summary</button>
+            <button class="tab @(_reportType == DrReportType.Detailed ? "active" : "")" @onclick="() => Switch(DrReportType.Detailed)">Detailed</button>
+        </div>
+        <div class="report-preview">@((MarkupString)_html)</div>
+        @if (_copyFailed)
+        {
+            <div class="notice notice-error small">Markdown could not be copied. Check browser clipboard permissions and try again.</div>
+        }
+    </ChildContent>
+    <Footer>
+        <span class="muted small">Word document or Markdown (for a GitHub issue), generated from the same content as this preview.</span>
+        <div class="report-downloads">
+            <button class="btn btn-ghost" @onclick="CopyMarkdownAsync" title="Copy this report as GitHub-flavoured Markdown">
+                <Icon Name="@(_copied ? "check" : "copy")" Size="16" /> @(_copied ? "Copied" : "Copy Markdown")
+            </button>
+            <button class="btn btn-ghost" @onclick="DownloadMarkdownAsync"><Icon Name="doc" Size="16" /> Download .md</button>
+            <button class="btn btn-primary" @onclick="DownloadAsync" disabled="@_downloading">
+                @if (_downloading) { <span class="spinner sm light"></span> } else { <Icon Name="doc" Size="16" /> }
+                Download .docx
+            </button>
+        </div>
+    </Footer>
+</Modal>
+
+@code {
+    private bool _visible;
+    private DrReportType _reportType = DrReportType.Summary;
+    private bool _downloading;
+    private bool _copied;
+    private bool _copyFailed;
+    private string _html = "";
+
+    public void Open(DrReportType reportType)
+    {
+        Switch(reportType);
+        _visible = true;
+        StateHasChanged();
+    }
+
+    private void Switch(DrReportType reportType)
+    {
+        _reportType = reportType;
+        _copied = false;
+        _copyFailed = false;
+        _html = DrReportService.Html(Flows.ReportContext(), _reportType);
+    }
+
+    private void Close() => _visible = false;
+
+    private async Task CopyMarkdownAsync()
+    {
+        _copied = false;
+        _copyFailed = false;
+        try
+        {
+            _copied = await JS.InvokeAsync<bool>("rmdr.copy", DrReportService.Markdown(Flows.ReportContext(), _reportType));
+            _copyFailed = !_copied;
+        }
+        catch (JSException)
+        {
+            _copyFailed = true;
+        }
+    }
+
+    private async Task DownloadMarkdownAsync()
+    {
+        var ctx = Flows.ReportContext();
+        var bytes = System.Text.Encoding.UTF8.GetBytes(DrReportService.Markdown(ctx, _reportType));
+        await JS.InvokeVoidAsync("rmdr.download", DrReportService.FileName(ctx, _reportType, markdown: true),
+            Convert.ToBase64String(bytes), "text/markdown;charset=utf-8");
+    }
+
+    private async Task DownloadAsync()
+    {
+        _downloading = true;
+        try
+        {
+            var ctx = Flows.ReportContext();
+            await JS.InvokeVoidAsync("rmdr.download", DrReportService.FileName(ctx, _reportType),
+                Convert.ToBase64String(DrReportService.Docx(ctx, _reportType)),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        }
+        finally
+        {
+            _downloading = false;
+        }
+    }
+}
